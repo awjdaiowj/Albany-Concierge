@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Albany AI Guide - Fully Functional Frontend</title>
+    <style>
+        * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        body { display: flex; margin: 0; height: 100vh; background-color: #0f172a; color: #f8fafc; }
+        
+        /* Left Column: Chat Control */
+        .chat-panel { width: 35%; border-right: 1px solid #334155; padding: 25px; display: flex; flex-direction: column; background: #1e293b; }
+        .chat-history { flex-grow: 1; overflow-y: auto; border: 1px solid #334155; padding: 15px; border-radius: 8px; margin-bottom: 15px; background: #0f172a; }
+        .chat-bubble { margin-bottom: 12px; padding: 12px; border-radius: 8px; max-width: 85%; line-height: 1.4; font-size: 0.95rem; }
+        .bot { background: #1e40af; color: #ffffff; align-self: flex-start; }
+        .user { background: #065f46; color: #ffffff; margin-left: auto; text-align: right; }
+        .input-area { display: flex; gap: 10px; }
+        input { flex-grow: 1; padding: 12px; background: #0f172a; border: 1px solid #475569; color: white; border-radius: 6px; }
+        input:focus { border-color: #3b82f6; outline: none; }
+        button { padding: 12px 20px; background: #2563eb; color: white; border: none; border-radius: 6px; cursor: pointer; font-weight: bold; }
+        button:hover { background: #1d4ed8; }
+
+        /* Right Column: Dynamic Canvas */
+        .itinerary-panel { width: 65%; padding: 35px; overflow-y: auto; display: flex; flex-direction: column; }
+        .canvas-header { margin-bottom: 25px; border-bottom: 2px solid #3b82f6; padding-bottom: 15px; display: flex; justify-content: space-between; align-items: flex-end; }
+        .itinerary-grid { display: flex; flex-direction: column; gap: 15px; flex-grow: 1; }
+        .itinerary-card { background: #1e293b; border-left: 5px solid #3b82f6; border-radius: 6px; padding: 20px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1); display: flex; justify-content: space-between; align-items: center; }
+        .card-details h4 { margin: 0 0 6px 0; color: #fff; font-size: 1.15rem; }
+        .card-details p { margin: 0; font-size: 0.9rem; color: #94a3b8; }
+        .tag { display: inline-block; background: #334155; color: #cbd5e1; padding: 3px 8px; border-radius: 4px; font-size: 0.7rem; margin-top: 8px; font-weight: bold; text-transform: uppercase; }
+        
+        .btn-group { display: flex; gap: 8px; }
+        .action-btn { padding: 8px 14px; border-radius: 4px; border: 1px solid #475569; background: #334155; color: white; font-size: 0.85rem; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; }
+        .action-btn:hover { background: #475569; }
+        .map-link { background: #047857; border-color: #059669; }
+        .map-link:hover { background: #059669; }
+        .export-btn { background: #d97706; border: none; font-size: 0.9rem; }
+        .export-btn:hover { background: #b45309; }
+    </style>
+</head>
+<body>
+
+    <div class="chat-panel">
+        <h2>Albany Smart Concierge</h2>
+        <p style="font-size: 0.85rem; color:#94a3b8; margin-top:0; margin-bottom:20px;">Your automated city planner layout.</p>
+        <div class="chat-history" id="chatHistory">
+            <div class="chat-bubble bot">Hello! I have loaded all local business entries across Albany. Tell me what your ideal day looks like (e.g., "I want coffee, a workout, and to check some local real estate listings").</div>
+        </div>
+        <div class="input-area">
+            <input type="text" id="userInput" placeholder="Type your ideal custom plan here...">
+            <button onclick="handleSearch()">Generate</button>
+        </div>
+    </div>
+
+    <div class="itinerary-panel">
+        <div class="canvas-header">
+            <div>
+                <h2 style="margin:0 0 5px 0;">Your Live Albany Itinerary</h2>
+                <p style="color: #94a3b8; margin: 0; font-size:0.9rem;">Swap choices or open directions instantly.</p>
+            </div>
+            <button class="export-btn" id="exportBtn" style="display:none;" onclick="openRouteInGoogleMaps()">🗺️ Open Entire Route</button>
+        </div>
+        <div class="itinerary-grid" id="itineraryGrid">
+            <p style="color: #64748b; font-style: italic; text-align: center; margin-top: 50px;">Your interactive custom roadmap will generate here.</p>
+        </div>
+    </div>
+
+    <script>
+        // Real Complete Database compiled directly from your document lists
+        const localDatabase = [
+            // Cafes
+            { name: "Dylans on the Terrace", type: "cafe", desc: "Classic historic local restaurant fuel with harbor views." },
+            { name: "The Naked Bean Coffee Roasters", type: "cafe", desc: "Fresh premium specialty blends roasted directly in-house." },
+            { name: "Brew Lane Drive-Thru Coffee", type: "cafe", desc: "Excellent barista craft coffee fast on-the-go." },
+            { name: "Baba Fattoush Café & Restaurant", type: "cafe", desc: "Incredible fresh traditional flavors mixed with classic breakfast choices." },
+            { name: "Ocean & Paddock", type: "cafe", desc: "Award-winning elite seafood down right near the coastal lookouts." },
+            { name: "Gourmandise & Co", type: "cafe", desc: "Rustic French country style coffee and exquisite treats." },
+            // Gyms
+            { name: "Snap Fitness 24/7 Albany", type: "gym", desc: "Modern premium gym layout with fully unrestricted 24-hour convenience." },
+            { name: "Salt Pilates & Fitness", type: "gym", desc: "Dynamic group conditioning and modern structural reformer work." },
+            { name: "Anytime Fitness Albany", type: "gym", desc: "Clean fully equipped global network local training hub." },
+            { name: "Fitstop Albany WA", type: "gym", desc: "High-intensity athletic functional training group sessions." },
+            // Barbers
+            { name: "The Monk and Hound Barbershop", type: "barber", desc: "Classic luxury hot towel straight-razor clean cuts." },
+            { name: "Logan Collective", type: "barber", desc: "Modern trend styling and premier community styling hub." },
+            { name: "The Associates Hair Studio", type: "barber", desc: "Top-tier custom tailoring cuts and modern style design." },
+            // Automotive
+            { name: "Albany Mechanical", type: "automotive", desc: "Trusted local mechanical repairs and rapid tourist road diagnostics." },
+            { name: "De Jonge Mechanical", type: "automotive", desc: "Repco certified vehicle specialists handling long haul checks." },
+            { name: "Dowsetts Automotive Services", type: "automotive", desc: "Full mechanical fleet and tour car support systems." },
+            { name: "Pro Motion Automotive", type: "automotive", desc: "Performance precision service work and fast tuning checks." },
+            // Real Estate
+            { name: "Wellington & Reeves", type: "realestate", desc: "Market leaders for local neighborhood property views." },
+            { name: "Mason Realty", type: "realestate", desc: "Boutique, deep expertise local agency for coastal properties." },
+            { name: "Merrifield Real Estate", type: "realestate", desc: "Established trusted real estate guides for local listings." },
+            { name: "Albany Prestige Realty", type: "realestate", desc: "High-end bespoke local property and structural listing guides." }
+        ];
+
+        let currentActiveItems = [];
+
+        function handleSearch() {
+            const inputField = document.getElementById('userInput');
+            const txt = inputField.value.trim();
+            if (!txt) return;
+
+            appendBubble(txt, 'user');
+            inputField.value = '';
+
+            const searchStr = txt.toLowerCase();
+            let intentTypes = [];
+
+            if (searchStr.includes('coffee') || searchStr.includes('eat') || searchStr.includes('cafe') || searchStr.includes('food')) intentTypes.push('cafe');
+            if (searchStr.includes('gym') || searchStr.includes('workout') || searchStr.includes('fitness') || searchStr.includes('pilates')) intentTypes.push('gym');
+            if (searchStr.includes('barber') || searchStr.includes('hair') || searchStr.includes('cut')) intentTypes.push('barber');
+            if (searchStr.includes('car') || searchStr.includes('mechanical') || searchStr.includes('fix')) intentTypes.push('automotive');
+            if (searchStr.includes('house') || searchStr.includes('real estate') || searchStr.includes('property')) intentTypes.push('realestate');
+
+            if (intentTypes.length === 0) intentTypes = ['cafe', 'gym']; // default quick track fallback
+
+            assembleItinerary(intentTypes);
+
+            setTimeout(() => {
+                appendBubble("I have matched your precise goals with our complete database. Your live custom framework is ready on the right canvas.", 'bot');
+            }, 400);
+        }
+
+        function appendBubble(text, sender) {
+            const hist = document.getElementById('chatHistory');
+            const b = document.createElement('div');
+            b.className = `chat-bubble ${sender}`;
+            b.innerText = text;
+            hist.appendChild(b);
+            hist.scrollTop = hist.scrollHeight;
+        }
+
+        function assembleItinerary(types) {
+            currentActiveItems = [];
+            types.forEach(t => {
+                const choices = localDatabase.filter(biz => biz.type === t);
+                if (choices.length > 0) {
+                    currentActiveItems.push({
+                        type: t,
+                        index: 0,
+                        pool: choices
+                    });
+                }
+            });
+            drawCanvas();
+        }
+
+        function drawCanvas() {
+            const grid = document.getElementById('itineraryGrid');
+            const expBtn = document.getElementById('exportBtn');
+            grid.innerHTML = '';
+
+            if (currentActiveItems.length === 0) {
+                grid.innerHTML = `<p style='color:#64748b; font-style:italic;'>No categories found.</p>`;
+                expBtn.style.display = 'none';
+                return;
+            }
+
+            expBtn.style.display = 'block';
+
+            currentActiveItems.forEach((item, slotIdx) => {
+                const biz = item.pool[item.index];
+                const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(biz.name + ' Albany WA')}`;
+                
+                const card = document.createElement('div');
+                card.className = 'itinerary-card';
+                card.innerHTML = `
+                    <div class="card-details">
+                        <h4>${biz.name}</h4>
+                        <p>${biz.desc}</p>
+                        <span class="tag">${item.type}</span>
+                    </div>
+                    <div class="btn-group">
+                        <a href="${mapsUrl}" target="_blank" class="action-btn map-link">📍 Directions</a>
+                        <button class="action-btn" onclick="swapSlot(${slotIdx})">🔄 Swap</button>
+                    </div>
+                `;
+                grid.appendChild(card);
+            });
+        }
+
+        function swapSlot(slotIdx) {
+            const item = currentActiveItems[slotIdx];
+            item.index = (item.index + 1) % item.pool.length;
+            drawCanvas();
+        }
+
+        // Production feature: Multi-stop batch router link creation
+        function openRouteInGoogleMaps() {
+            if(currentActiveItems.length === 0) return;
+            const baseUrl = "https://www.google.com/maps/dir/";
+            const points = currentActiveItems.map(item => encodeURIComponent(item.pool[item.index].name + ", Albany WA"));
+            window.open(baseUrl + points.join("/"), '_blank');
+        }
+    </script>
+</body>
+</html>
